@@ -1,0 +1,588 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="ウォーキング記録">
+<meta name="theme-color" content="#1f9d6b">
+<meta name="format-detection" content="telephone=no">
+<title>ウォーキング記録</title>
+<link rel="apple-touch-icon" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAALQAAAC0CAIAAACyr5FlAAAChUlEQVR42u3d220CQQxA0e2EAqkptQ7/gBQhjb1j+6xuBfgIVvNIrsffU/ra5SMQHIJDcAgOwSE4BIfgEByCQ4JDcAgOwSE4BIfgEByCQ3BIcAiOjNZacOjdxOcDh77LaOYDjs0yOvmAY7+MNj7ggAMOOOA4REYPH3D45oADDjjggMM6BxxWSOGwtwKHXVk4BIfgEBwSHF5I4bDOAYflczhs2cPRSkYDH3AEyqjuA45YGaV9wBEuo64PODJkFPVxNR4qHHAEnrFYux84+qxawuFcZ5KMcj6uUa+NcMCxYTAr8oEDDjiabobB4ZvjBhmFfMABBxxwWOc4/20UjsIrpCvrgaPe3gocdmXhcJ4DDjjggAMOOOCAwwspHNY54GixfL5yHziKbdmT0QfH9qnA0QRHxGDg6IAjaDZwlMcRNx44auMInRAccMDREUf0kOCAA452OHLmRAYccDTCkTYtOOCAA47zflncla13QAsOOOCA49RflkK/43DAURzHXauWk2XAAQccZ2zSltvGggMOOO4+G1bx3AwcGQdLi57FhCP8VHrdI9xw/DDIUTLg+HmWc2TUwLFyn7R7uXC0/ZsZvVnAsW2uy/+yh2NacMABBxxwwAEHHHDAAQcccBQ7Qyo44IADDjjgcFeWDDjggAMOOM71wQEccLTG4YoiHHDAcYAPAuCAYwyOyfdX4cjwYfadccy8vwpHrA9Tn4LjMez+KhxRPsx7Io5/iZj0dBxvUEwXDsEhOASH4BAcgkNwSHAIDsEhOASH4BAcgkNwCA7B4VMQHIJDcAgOwSE4BIfgEByCQ4JDcAgOwSE4BIfgEByCQ3BIcAgOwSE4BIfgEByCQ3AIDk3vBZrZEt0CdjsuAAAAAElFTkSuQmCC">
+<!-- 外部ライブラリは Leaflet のみ（SRI付き）。読み込めなくてもアプリ本体は動く。 -->
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+  integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="anonymous">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+  integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin="anonymous"></script>
+<style>
+  :root {
+    --green: #1f9d6b; --green-d: #157a52; --red: #d94a3d; --bg: #f4f6f5;
+    --card: #fff; --text: #1d2321; --sub: #6b7672; --line: #e1e6e3;
+    --tabh: 58px;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; padding: 0; height: 100%; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Noto Sans JP", sans-serif;
+    background: var(--bg); color: var(--text);
+    max-width: 430px; margin: 0 auto; overflow: hidden;
+    -webkit-user-select: none; user-select: none;
+  }
+  header {
+    padding: calc(env(safe-area-inset-top) + 10px) 16px 10px;
+    background: var(--green); color: #fff; font-weight: 700; font-size: 17px;
+    display: flex; align-items: center; gap: 8px;
+  }
+  header .back { display: none; background: none; border: 0; color: #fff; font-size: 16px; padding: 0 6px 0 0; }
+  #app { position: fixed; inset: 0; max-width: 430px; margin: 0 auto; display: flex; flex-direction: column; }
+  main { flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch; }
+  .view { display: none; padding: 12px 14px 16px; }
+  .view.active { display: block; }
+  .map {
+    width: 100%; height: 240px; border-radius: 12px; overflow: hidden; background: #dfe7e3;
+    position: relative; border: 1px solid var(--line);
+  }
+  .map-msg {
+    position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+    text-align: center; color: var(--sub); font-size: 13px; padding: 12px; z-index: 500; pointer-events: none;
+  }
+  .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 12px 0; }
+  .stat { background: var(--card); border-radius: 12px; padding: 10px 6px; text-align: center; border: 1px solid var(--line); min-width: 0; }
+  .stat .label { font-size: 11px; color: var(--sub); }
+  .stat .val { font-size: 22px; font-weight: 700; font-variant-numeric: tabular-nums; margin-top: 2px; white-space: nowrap; }
+  .stat .unit { font-size: 11px; color: var(--sub); margin-left: 2px; }
+  .stat.big { grid-column: 1 / -1; }
+  .stat.big .val { font-size: 44px; }
+  #btnMain {
+    display: block; width: 100%; height: 76px; border: 0; border-radius: 38px;
+    font-size: 24px; font-weight: 700; color: #fff; background: var(--green); margin-top: 6px;
+  }
+  #btnMain.stop { background: var(--red); }
+  #btnMain:active { filter: brightness(0.9); }
+  .subbtn {
+    display: block; width: 100%; margin-top: 10px; height: 48px; border-radius: 24px;
+    border: 1px solid var(--green); background: #fff; color: var(--green-d); font-size: 16px; font-weight: 600;
+  }
+  .subbtn:disabled { border-color: var(--line); color: #b5bdb9; }
+  .notice { font-size: 12px; color: var(--sub); margin: 8px 2px 0; min-height: 1em; }
+  .notice.warn { color: var(--red); }
+  .list { list-style: none; margin: 0; padding: 0; }
+  .list li {
+    background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; margin-bottom: 8px;
+    display: flex; justify-content: space-between; align-items: center; gap: 8px;
+  }
+  .list li:active { background: #eef3f0; }
+  .list .date { font-size: 13px; color: var(--sub); }
+  .list .dist { font-size: 20px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .list .meta { font-size: 12px; color: var(--sub); text-align: right; font-variant-numeric: tabular-nums; line-height: 1.6; }
+  .empty { text-align: center; color: var(--sub); padding: 40px 0; font-size: 14px; }
+  .danger {
+    display: block; width: 100%; margin-top: 18px; height: 48px; border-radius: 24px;
+    border: 1px solid var(--red); background: #fff; color: var(--red); font-size: 16px; font-weight: 600;
+  }
+  .detail-date { font-size: 14px; color: var(--sub); margin: 0 2px 10px; }
+  nav#tabs {
+    display: flex; border-top: 1px solid var(--line); background: #fff;
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+  nav#tabs button {
+    flex: 1; height: var(--tabh); border: 0; background: none; font-size: 15px; color: var(--sub); font-weight: 600;
+  }
+  nav#tabs button.active { color: var(--green-d); box-shadow: inset 0 3px 0 var(--green); }
+  #ver { text-align: center; font-size: 11px; color: var(--sub); padding: 4px 0; background: #fff; border-top: 1px solid var(--line); }
+  /* ポケットモード：全面を覆い、下のボタン類へのタップを遮断する */
+  #pocket {
+    display: none; position: fixed; inset: 0; z-index: 10000; background: #000; color: #555;
+    flex-direction: column; align-items: center; justify-content: center; text-align: center;
+    touch-action: none; -webkit-touch-callout: none;
+  }
+  #pocket.on { display: flex; }
+  #pocket .pk-time { font-size: 40px; font-variant-numeric: tabular-nums; color: #444; }
+  #pocket .pk-dist { font-size: 18px; color: #444; margin-top: 4px; }
+  #pocket .pk-hint { margin-top: 40px; font-size: 14px; color: #666; }
+  #pocket .ring { margin-top: 18px; width: 90px; height: 90px; border-radius: 50%; border: 2px solid #333; position: relative; }
+  #pocket .ring svg { position: absolute; inset: -2px; transform: rotate(-90deg); }
+  /* 削除確認ダイアログ */
+  #modal {
+    display: none; position: fixed; inset: 0; z-index: 9000; background: rgba(0,0,0,.45);
+    align-items: center; justify-content: center; padding: 24px;
+  }
+  #modal.on { display: flex; }
+  #modal .box { background: #fff; border-radius: 14px; padding: 20px; width: 100%; max-width: 360px; }
+  #modal h3 { margin: 0 0 8px; font-size: 17px; }
+  #modal p { margin: 0 0 6px; font-size: 14px; color: var(--sub); line-height: 1.5; }
+  #modal .row { display: flex; gap: 10px; margin-top: 16px; }
+  #modal .row button { flex: 1; height: 46px; border-radius: 23px; font-size: 15px; font-weight: 600; border: 1px solid var(--line); background: #fff; }
+  #modal .row .del { background: var(--red); color: #fff; border-color: var(--red); }
+</style>
+</head>
+<body>
+<div id="app">
+  <header><button class="back" id="btnBack">‹ 戻る</button><span id="title">ウォーキング記録</span></header>
+  <main>
+    <!-- 記録タブ -->
+    <section class="view active" id="viewRecord">
+      <div class="map" id="mapRecord"><div class="map-msg" id="mapRecordMsg">地図を準備中…</div></div>
+      <div class="stats">
+        <div class="stat big"><div class="label">経過時間</div><div class="val" id="sTime">0:00:00</div></div>
+        <div class="stat"><div class="label">距離</div><div class="val"><span id="sDist">0.00</span><span class="unit">km</span></div></div>
+        <div class="stat"><div class="label">現在速度</div><div class="val"><span id="sSpeed">--</span><span class="unit">km/h</span></div></div>
+        <div class="stat"><div class="label">平均ペース</div><div class="val"><span id="sPace">--</span><span class="unit">/km</span></div></div>
+      </div>
+      <button id="btnMain">スタート</button>
+      <button class="subbtn" id="btnPocket" disabled>ポケットモード</button>
+      <div class="notice" id="notice"></div>
+    </section>
+    <!-- 履歴タブ -->
+    <section class="view" id="viewHistory">
+      <ul class="list" id="historyList"></ul>
+    </section>
+    <!-- 履歴の詳細 -->
+    <section class="view" id="viewDetail">
+      <div class="detail-date" id="dDate"></div>
+      <div class="map" id="mapDetail"><div class="map-msg" id="mapDetailMsg"></div></div>
+      <div class="stats">
+        <div class="stat"><div class="label">距離</div><div class="val"><span id="dDist"></span><span class="unit">km</span></div></div>
+        <div class="stat"><div class="label">時間</div><div class="val" id="dTime"></div></div>
+        <div class="stat"><div class="label">平均ペース</div><div class="val"><span id="dPace"></span><span class="unit">/km</span></div></div>
+      </div>
+      <button class="danger" id="btnDelete">この記録を削除</button>
+    </section>
+  </main>
+  <div id="ver"></div>
+  <nav id="tabs">
+    <button class="active" data-tab="record">記録</button>
+    <button data-tab="history">履歴</button>
+  </nav>
+</div>
+
+<div id="pocket" aria-label="ポケットモード">
+  <div class="pk-time" id="pkTime">0:00:00</div>
+  <div class="pk-dist" id="pkDist">0.00 km</div>
+  <div class="pk-hint">記録中（ポケットモード）<br>解除するには下の円を長押し（1.5秒）</div>
+  <div class="ring" id="pkRing">
+    <svg width="94" height="94"><circle id="pkArc" cx="47" cy="47" r="44" fill="none" stroke="#1f9d6b" stroke-width="4"
+      stroke-dasharray="276.5" stroke-dashoffset="276.5"/></svg>
+  </div>
+</div>
+
+<div id="modal" role="dialog" aria-modal="true">
+  <div class="box">
+    <h3>この記録を削除しますか？</h3>
+    <p id="modalTarget"></p>
+    <p>削除すると元に戻せません。</p>
+    <div class="row"><button id="modalCancel">キャンセル</button><button class="del" id="modalOk">削除する</button></div>
+  </div>
+</div>
+
+<script>
+(function () {
+  'use strict';
+  var APP_VER = "1.0.0";
+  var STORE_KEY = 'walking_records_v1';
+  var DRAFT_KEY = 'walking_draft_v1';
+  var MAX_ACCURACY_M = 50;     // これより精度が悪い点は軌跡に含めない
+  var MIN_MOVE_M = 2;          // これ未満の移動は停止中の揺れとして加算しない
+  var MAX_SPEED_MS = 12;       // 約43km/h。徒歩でこれを超える跳びはGPSの飛びとして捨てる
+  var LONG_PRESS_MS = 1500;
+
+  // ---------- 計算（純粋関数） ----------
+  function haversine(a, b) {
+    var R = 6371008.8, rad = Math.PI / 180;
+    var dLat = (b.lat - a.lat) * rad, dLng = (b.lng - a.lng) * rad;
+    var s = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+      Math.cos(a.lat * rad) * Math.cos(b.lat * rad) * Math.sin(dLng / 2) * Math.sin(dLng / 2);
+    return 2 * R * Math.asin(Math.min(1, Math.sqrt(s)));
+  }
+  function totalDistance(points) {
+    var d = 0;
+    for (var i = 1; i < points.length; i++) d += haversine(points[i - 1], points[i]);
+    return d;
+  }
+  // 新しい測位を軌跡に採用するか判定する。採用時は {accept:true, d}
+  function judgePoint(last, p, accuracy) {
+    if (accuracy != null && accuracy > MAX_ACCURACY_M) return { accept: false, reason: 'accuracy' };
+    if (!last) return { accept: true, d: 0 };
+    var d = haversine(last, p);
+    if (d < MIN_MOVE_M) return { accept: false, reason: 'still' };
+    var dt = (p.t - last.t) / 1000;
+    if (dt > 0 && d / dt > MAX_SPEED_MS) return { accept: false, reason: 'jump' };
+    return { accept: true, d: d };
+  }
+  function fmtDuration(sec) {
+    sec = Math.max(0, Math.round(sec));
+    var h = Math.floor(sec / 3600), m = Math.floor(sec % 3600 / 60), s = sec % 60;
+    return h + ':' + (m < 10 ? '0' : '') + m + ':' + (s < 10 ? '0' : '') + s;
+  }
+  function fmtKm(m) { return (m / 1000).toFixed(2); }
+  function fmtPace(sec, m) {
+    if (m < 10 || sec <= 0) return '--';
+    var p = Math.round(sec / (m / 1000));
+    if (p >= 6000) return '--';
+    return Math.floor(p / 60) + "'" + (p % 60 < 10 ? '0' : '') + (p % 60) + '"';
+  }
+  function fmtDate(ms) {
+    var d = new Date(ms), z = function (n) { return (n < 10 ? '0' : '') + n; };
+    var w = '日月火水木金土'.charAt(d.getDay());
+    return d.getFullYear() + '/' + z(d.getMonth() + 1) + '/' + z(d.getDate()) + '（' + w + '） ' + z(d.getHours()) + ':' + z(d.getMinutes());
+  }
+  function round6(x) { return Math.round(x * 1e6) / 1e6; }
+
+  // ---------- 保存 ----------
+  function loadRecords() {
+    try { var v = JSON.parse(localStorage.getItem(STORE_KEY) || '[]'); return Array.isArray(v) ? v : []; }
+    catch (e) { return []; }
+  }
+  function saveRecords(list) {
+    try { localStorage.setItem(STORE_KEY, JSON.stringify(list)); return true; }
+    catch (e) { return false; }
+  }
+  function saveDraft() {
+    if (!cur) return;
+    try { localStorage.setItem(DRAFT_KEY, JSON.stringify({ startedAt: cur.startedAt, points: cur.points })); }
+    catch (e) { setNotice('端末の保存容量が不足しています。下書きを保存できません。', true); }
+  }
+  function loadDraft() {
+    try {
+      var v = JSON.parse(localStorage.getItem(DRAFT_KEY) || 'null');
+      if (v && typeof v.startedAt === 'number' && Array.isArray(v.points)) return v;
+    } catch (e) {}
+    return null;
+  }
+  function clearDraft() { localStorage.removeItem(DRAFT_KEY); }
+
+  // ---------- 要素 ----------
+  var $ = function (id) { return document.getElementById(id); };
+  $('ver').textContent = 'ウォーキング記録 v' + APP_VER;
+  function setNotice(msg, warn) { var n = $('notice'); n.textContent = msg || ''; n.className = 'notice' + (warn ? ' warn' : ''); }
+
+  // ---------- 地図（失敗してもアプリ本体は止めない） ----------
+  var hasLeaflet = typeof window.L !== 'undefined' && window.L && typeof window.L.map === 'function';
+  function makeMap(elId, msgId) {
+    var msg = $(msgId);
+    if (!hasLeaflet) { msg.textContent = '地図を読み込めませんでした（オフライン等）。記録は地図なしで続けられます。'; return null; }
+    try {
+      var map = L.map(elId, { zoomControl: false, attributionControl: true }).setView([35.681, 139.767], 15);
+      var tiles = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        maxZoom: 19, attribution: '&copy; OpenStreetMap contributors'
+      }).addTo(map);
+      var errCount = 0;
+      tiles.on('tileerror', function () {
+        errCount++;
+        if (errCount >= 3) msg.textContent = '地図タイルを読み込めません。記録は地図なしで続けられます。';
+      });
+      tiles.on('tileload', function () { msg.textContent = ''; });
+      msg.textContent = '';
+      return map;
+    } catch (e) {
+      msg.textContent = '地図を表示できません。記録は地図なしで続けられます。';
+      return null;
+    }
+  }
+  var recMap = null, recLine = null, recDot = null, recMapCentered = false;
+  function ensureRecMap() {
+    if (recMap || !hasLeaflet) { if (!hasLeaflet) makeMap('mapRecord', 'mapRecordMsg'); return; }
+    recMap = makeMap('mapRecord', 'mapRecordMsg');
+    if (recMap) {
+      recLine = L.polyline([], { color: '#1f9d6b', weight: 5 }).addTo(recMap);
+      recDot = L.circleMarker([0, 0], { radius: 7, color: '#fff', weight: 2, fillColor: '#1f6fd9', fillOpacity: 1 });
+    }
+  }
+  function drawRecTrack() {
+    if (!recMap || !cur) return;
+    try {
+      var ll = cur.points.map(function (p) { return [p.lat, p.lng]; });
+      recLine.setLatLngs(ll);
+      var last = lastFix || cur.points[cur.points.length - 1];
+      if (last) {
+        recDot.setLatLng([last.lat, last.lng]);
+        if (!recMap.hasLayer(recDot)) recDot.addTo(recMap);
+        if (!recMapCentered) { recMap.setView([last.lat, last.lng], 17); recMapCentered = true; }
+        else recMap.panTo([last.lat, last.lng], { animate: false });
+      }
+    } catch (e) {}
+  }
+  function clearRecTrack() {
+    if (!recMap) return;
+    try { recLine.setLatLngs([]); if (recMap.hasLayer(recDot)) recMap.removeLayer(recDot); } catch (e) {}
+    recMapCentered = false;
+  }
+
+  // ---------- 記録の状態 ----------
+  var cur = null;          // { startedAt, points, distanceM }
+  var lastFix = null;      // 最新の採用・不採用を問わない有効位置（表示用）
+  var lastSpeed = null;    // m/s
+  var watchId = null, tickTimer = null, wakeLock = null;
+
+  function startWatch() {
+    if (!('geolocation' in navigator)) {
+      setNotice('この端末・ブラウザでは位置情報が使えません。時間のみ記録します。', true);
+      return;
+    }
+    watchId = navigator.geolocation.watchPosition(onPosition, onPosError, {
+      enableHighAccuracy: true, maximumAge: 0, timeout: 30000
+    });
+  }
+  function stopWatch() {
+    if (watchId != null && navigator.geolocation) navigator.geolocation.clearWatch(watchId);
+    watchId = null;
+  }
+  function onPosError(err) {
+    if (err && err.code === 1) setNotice('位置情報の利用が許可されていません。設定で許可してください（時間のみ記録中）。', true);
+    else if (err && err.code === 3) setNotice('位置情報の取得に時間がかかっています…', false);
+    else setNotice('位置情報を取得できません。電波の良い場所で再度お試しください。', true);
+  }
+  function onPosition(pos) {
+    if (!cur) return;
+    var c = pos.coords;
+    var p = { lat: round6(c.latitude), lng: round6(c.longitude), t: pos.timestamp || Date.now() };
+    var last = cur.points[cur.points.length - 1] || null;
+    var j = judgePoint(last, p, c.accuracy);
+    if (j.reason === 'accuracy') { setNotice('GPSの精度が低いため待機中（±' + Math.round(c.accuracy) + 'm）', false); return; }
+    if (j.reason === 'jump') return;
+    lastFix = p;
+    if (typeof c.speed === 'number' && c.speed >= 0 && !isNaN(c.speed)) lastSpeed = c.speed;
+    else if (j.accept && last && p.t > last.t) lastSpeed = j.d / ((p.t - last.t) / 1000);
+    else if (j.reason === 'still') lastSpeed = 0;
+    if (j.accept) {
+      cur.points.push(p);
+      cur.distanceM += j.d;
+      saveDraft();
+      setNotice('GPS記録中（±' + Math.round(c.accuracy || 0) + 'm）', false);
+    }
+    render();
+    drawRecTrack();
+  }
+
+  function render() {
+    var el = cur ? (Date.now() - cur.startedAt) / 1000 : 0;
+    var dist = cur ? cur.distanceM : 0;
+    $('sTime').textContent = fmtDuration(el);
+    $('sDist').textContent = fmtKm(dist);
+    $('sSpeed').textContent = (cur && lastSpeed != null) ? (lastSpeed * 3.6).toFixed(1) : '--';
+    $('sPace').textContent = cur ? fmtPace(el, dist) : '--';
+    $('pkTime').textContent = fmtDuration(el);
+    $('pkDist').textContent = fmtKm(dist) + ' km';
+  }
+
+  function setRecordingUI(on) {
+    var b = $('btnMain');
+    b.textContent = on ? 'ストップ' : 'スタート';
+    b.className = on ? 'stop' : '';
+    $('btnPocket').disabled = !on;
+  }
+
+  function beginSession(startedAt, points) {
+    cur = { startedAt: startedAt, points: points || [], distanceM: totalDistance(points || []) };
+    lastFix = cur.points[cur.points.length - 1] || null;
+    lastSpeed = null;
+    saveDraft();
+    setRecordingUI(true);
+    ensureRecMap();
+    drawRecTrack();
+    startWatch();
+    tickTimer = setInterval(render, 1000);
+    requestWakeLock();
+    render();
+  }
+
+  function startRecording() {
+    if (cur) return;
+    clearRecTrack();
+    setNotice('位置情報を取得しています…', false);
+    beginSession(Date.now(), []);
+  }
+
+  function stopRecording() {
+    if (!cur) return;
+    stopWatch();
+    clearInterval(tickTimer); tickTimer = null;
+    releaseWakeLock();
+    setPocket(false);
+    var endedAt = Date.now();
+    var rec = {
+      id: 'w' + cur.startedAt.toString(36) + Math.random().toString(36).slice(2, 6),
+      startedAt: cur.startedAt,
+      endedAt: endedAt,
+      distanceM: Math.round(totalDistance(cur.points) * 10) / 10,
+      durationSec: Math.round((endedAt - cur.startedAt) / 1000),
+      points: cur.points
+    };
+    var list = loadRecords();
+    list.push(rec);
+    if (!saveRecords(list)) {
+      // 保存失敗時は下書きを残し、記録を失わない
+      setNotice('保存容量が不足して記録を保存できませんでした。不要な記録を削除してからもう一度ストップしてください。', true);
+      beginSession(cur.startedAt, cur.points);
+      return;
+    }
+    clearDraft();
+    cur = null; lastSpeed = null;
+    setRecordingUI(false);
+    render();
+    $('sDist').textContent = fmtKm(rec.distanceM);
+    $('sTime').textContent = fmtDuration(rec.durationSec);
+    setNotice('保存しました：' + fmtKm(rec.distanceM) + ' km ／ ' + fmtDuration(rec.durationSec) + '（履歴タブで確認できます）', false);
+    renderHistory();
+  }
+
+  $('btnMain').addEventListener('click', function () { if (cur) stopRecording(); else startRecording(); });
+
+  // ---------- Wake Lock（使える環境のみ） ----------
+  function requestWakeLock() {
+    if (!('wakeLock' in navigator) || !cur) return;
+    navigator.wakeLock.request('screen').then(function (l) { wakeLock = l; }).catch(function () {});
+  }
+  function releaseWakeLock() {
+    if (wakeLock) { try { wakeLock.release(); } catch (e) {} wakeLock = null; }
+  }
+  document.addEventListener('visibilitychange', function () {
+    if (document.visibilityState === 'visible' && cur) { requestWakeLock(); render(); }
+  });
+
+  // ---------- ポケットモード ----------
+  var pocketEl = $('pocket'), pkArc = $('pkArc'), pressTimer = null, pressStart = 0, pressRaf = null;
+  var ARC_LEN = 276.5;
+  function setPocket(on) {
+    pocketEl.classList.toggle('on', !!on);
+    cancelPress();
+    if (on) render();
+  }
+  function cancelPress() {
+    clearTimeout(pressTimer); pressTimer = null;
+    cancelAnimationFrame(pressRaf); pressRaf = null;
+    pkArc.setAttribute('stroke-dashoffset', ARC_LEN);
+  }
+  function animPress() {
+    var r = Math.min(1, (Date.now() - pressStart) / LONG_PRESS_MS);
+    pkArc.setAttribute('stroke-dashoffset', ARC_LEN * (1 - r));
+    if (r < 1) pressRaf = requestAnimationFrame(animPress);
+  }
+  $('btnPocket').addEventListener('click', function () { if (cur) setPocket(true); });
+  // 全面で全ての入力を吸収（下のボタンへ通さない）
+  ['click', 'dblclick', 'contextmenu', 'touchmove', 'wheel'].forEach(function (ev) {
+    pocketEl.addEventListener(ev, function (e) { e.preventDefault(); e.stopPropagation(); }, { passive: false });
+  });
+  pocketEl.addEventListener('pointerdown', function (e) {
+    e.preventDefault();
+    if (e.target.closest && !e.target.closest('#pkRing')) return; // 円の上だけ長押しを受け付ける
+    pressStart = Date.now();
+    animPress();
+    pressTimer = setTimeout(function () { setPocket(false); }, LONG_PRESS_MS);
+  });
+  ['pointerup', 'pointercancel', 'pointerleave'].forEach(function (ev) {
+    pocketEl.addEventListener(ev, function () { if (pressTimer) cancelPress(); });
+  });
+
+  // ---------- タブと履歴 ----------
+  var currentTab = 'record', detailId = null, detailMap = null;
+  function showView(name) {
+    ['viewRecord', 'viewHistory', 'viewDetail'].forEach(function (v) { $(v).classList.toggle('active', v === name); });
+    var isDetail = name === 'viewDetail';
+    $('btnBack').style.display = isDetail ? 'inline-block' : 'none';
+    $('title').textContent = isDetail ? '記録の詳細' : (name === 'viewHistory' ? '履歴' : 'ウォーキング記録');
+  }
+  function switchTab(tab) {
+    currentTab = tab;
+    document.querySelectorAll('#tabs button').forEach(function (b) { b.classList.toggle('active', b.dataset.tab === tab); });
+    if (tab === 'record') {
+      showView('viewRecord');
+      ensureRecMap();
+      if (recMap) setTimeout(function () { try { recMap.invalidateSize(); } catch (e) {} }, 0);
+    } else { renderHistory(); showView('viewHistory'); }
+  }
+  document.querySelectorAll('#tabs button').forEach(function (b) {
+    b.addEventListener('click', function () { switchTab(b.dataset.tab); });
+  });
+  $('btnBack').addEventListener('click', function () { switchTab('history'); });
+
+  function renderHistory() {
+    var ul = $('historyList');
+    var list = loadRecords().slice().sort(function (a, b) { return b.startedAt - a.startedAt; });
+    ul.innerHTML = '';
+    if (!list.length) { ul.innerHTML = '<li class="empty" style="display:block;border:0;background:none">まだ記録がありません</li>'; return; }
+    list.forEach(function (r) {
+      var li = document.createElement('li');
+      li.dataset.id = r.id;
+      var left = document.createElement('div');
+      var d1 = document.createElement('div'); d1.className = 'date'; d1.textContent = fmtDate(r.startedAt);
+      var d2 = document.createElement('div'); d2.className = 'dist'; d2.textContent = fmtKm(r.distanceM) + ' km';
+      left.appendChild(d1); left.appendChild(d2);
+      var right = document.createElement('div'); right.className = 'meta';
+      right.innerHTML = '';
+      right.appendChild(document.createTextNode('時間 ' + fmtDuration(r.durationSec)));
+      right.appendChild(document.createElement('br'));
+      right.appendChild(document.createTextNode('ペース ' + fmtPace(r.durationSec, r.distanceM) + '/km'));
+      li.appendChild(left); li.appendChild(right);
+      li.addEventListener('click', function () { openDetail(r.id); });
+      ul.appendChild(li);
+    });
+  }
+
+  function openDetail(id) {
+    var r = loadRecords().filter(function (x) { return x.id === id; })[0];
+    if (!r) return;
+    detailId = id;
+    $('dDate').textContent = fmtDate(r.startedAt) + ' 〜 ' + fmtDate(r.endedAt).slice(-5);
+    $('dDist').textContent = fmtKm(r.distanceM);
+    $('dTime').textContent = fmtDuration(r.durationSec);
+    $('dPace').textContent = fmtPace(r.durationSec, r.distanceM);
+    showView('viewDetail');
+    $('mapDetailMsg').textContent = '';
+    if (detailMap) { try { detailMap.remove(); } catch (e) {} detailMap = null; }
+    detailMap = makeMap('mapDetail', 'mapDetailMsg');
+    if (detailMap) {
+      try {
+        var ll = (r.points || []).map(function (p) { return [p.lat, p.lng]; });
+        if (ll.length >= 2) {
+          var line = L.polyline(ll, { color: '#1f9d6b', weight: 5 }).addTo(detailMap);
+          L.circleMarker(ll[0], { radius: 6, color: '#fff', weight: 2, fillColor: '#1f9d6b', fillOpacity: 1 }).addTo(detailMap);
+          L.circleMarker(ll[ll.length - 1], { radius: 6, color: '#fff', weight: 2, fillColor: '#d94a3d', fillOpacity: 1 }).addTo(detailMap);
+          detailMap.invalidateSize();
+          detailMap.fitBounds(line.getBounds(), { padding: [20, 20] });
+        } else if (ll.length === 1) {
+          detailMap.setView(ll[0], 17);
+        } else {
+          $('mapDetailMsg').textContent = '軌跡データがありません';
+        }
+      } catch (e) {}
+    } else if (!(r.points || []).length) {
+      $('mapDetailMsg').textContent = '軌跡データがありません';
+    }
+  }
+
+  // ---------- 削除（確認ダイアログ付き） ----------
+  $('btnDelete').addEventListener('click', function () {
+    var r = loadRecords().filter(function (x) { return x.id === detailId; })[0];
+    if (!r) return;
+    $('modalTarget').textContent = fmtDate(r.startedAt) + ' ／ ' + fmtKm(r.distanceM) + ' km ／ ' + fmtDuration(r.durationSec);
+    $('modal').classList.add('on');
+  });
+  $('modalCancel').addEventListener('click', function () { $('modal').classList.remove('on'); });
+  $('modalOk').addEventListener('click', function () {
+    var list = loadRecords().filter(function (x) { return x.id !== detailId; });
+    saveRecords(list);
+    $('modal').classList.remove('on');
+    detailId = null;
+    switchTab('history');
+  });
+
+  // ---------- 起動：進行中の記録があれば復元 ----------
+  render();
+  ensureRecMap();
+  var draft = loadDraft();
+  if (draft) {
+    beginSession(draft.startedAt, draft.points);
+    setNotice('前回の記録を復元しました（' + fmtKm(cur.distanceM) + ' km）。記録を続けています。', false);
+  }
+
+  // テスト用の参照（画面からは使わない）
+  window.WalkApp = { APP_VER: APP_VER, haversine: haversine, totalDistance: totalDistance, judgePoint: judgePoint,
+    fmtPace: fmtPace, fmtDuration: fmtDuration, onPosition: onPosition, isRecording: function () { return !!cur; },
+    current: function () { return cur; } };
+})();
+</script>
+</body>
+</html>
